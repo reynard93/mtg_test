@@ -1,0 +1,189 @@
+import React, { useCallback } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  ViewStyle,
+  StyleProp,
+} from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+  interpolate,
+} from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import { theme } from './theme';
+
+// =============================================================================
+// TYPES
+// =============================================================================
+
+type IconButtonSize = 'sm' | 'md' | 'lg';
+
+interface IconButtonProps {
+  icon: React.ReactNode;
+  size?: IconButtonSize;
+  onPress?: () => void;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+  variant?: 'default' | 'ghost';
+}
+
+// =============================================================================
+// ANIMATED COMPONENTS
+// =============================================================================
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+// =============================================================================
+// COMPONENT
+// =============================================================================
+
+export function IconButton({
+  icon,
+  size = 'md',
+  onPress,
+  disabled = false,
+  style,
+  variant = 'default',
+}: IconButtonProps): React.ReactElement {
+  const pressed = useSharedValue(0);
+  const sizeConfig = theme.componentSizes.iconButton[size];
+
+  const handlePressIn = useCallback(() => {
+    pressed.value = withSpring(1, { damping: 15, stiffness: 400 });
+  }, [pressed]);
+
+  const handlePressOut = useCallback(() => {
+    pressed.value = withSpring(0, { damping: 15, stiffness: 300 });
+  }, [pressed]);
+
+  const handlePress = useCallback(() => {
+    if (disabled) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    onPress?.();
+  }, [disabled, onPress]);
+
+  const animatedContainerStyle = useAnimatedStyle(() => {
+    const scale = interpolate(pressed.value, [0, 1], [1, 0.9]);
+
+    return {
+      transform: [{ scale }],
+      opacity: withTiming(disabled ? 0.4 : 1, { duration: 150 }),
+    };
+  });
+
+  const animatedGlowStyle = useAnimatedStyle(() => {
+    return {
+      opacity: interpolate(pressed.value, [0, 1], [0, 0.6]),
+    };
+  });
+
+  const isGhost = variant === 'ghost';
+
+  return (
+    <AnimatedPressable
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      onPress={handlePress}
+      disabled={disabled}
+      style={[
+        styles.container,
+        {
+          width: sizeConfig.size,
+          height: sizeConfig.size,
+          borderRadius: sizeConfig.size / 2,
+        },
+        isGhost && styles.ghostContainer,
+        animatedContainerStyle,
+        style,
+      ]}
+    >
+      {/* Background gradient */}
+      {!isGhost && (
+        <LinearGradient
+          colors={['#3D3347', '#2D2636']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={[
+            styles.gradient,
+            { borderRadius: sizeConfig.size / 2 },
+          ]}
+        />
+      )}
+
+      {/* Press glow effect */}
+      <Animated.View
+        style={[
+          styles.glow,
+          {
+            borderRadius: sizeConfig.size / 2,
+          },
+          animatedGlowStyle,
+        ]}
+      />
+
+      {/* Inner border highlight */}
+      {!isGhost && (
+        <Animated.View
+          style={[
+            styles.innerBorder,
+            {
+              borderRadius: sizeConfig.size / 2 - 1,
+            },
+          ]}
+        />
+      )}
+
+      {/* Icon */}
+      <Animated.View style={styles.iconContainer}>
+        {icon}
+      </Animated.View>
+    </AnimatedPressable>
+  );
+}
+
+// =============================================================================
+// STYLES
+// =============================================================================
+
+const styles = StyleSheet.create({
+  container: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: theme.colors.border.default,
+    ...theme.shadows.sm,
+  } as ViewStyle,
+  ghostContainer: {
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    shadowOpacity: 0,
+    elevation: 0,
+  } as ViewStyle,
+  gradient: {
+    ...StyleSheet.absoluteFillObject,
+  } as ViewStyle,
+  glow: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: theme.colors.accent.gold,
+  } as ViewStyle,
+  innerBorder: {
+    position: 'absolute',
+    top: 1,
+    left: 1,
+    right: 1,
+    bottom: 1,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  } as ViewStyle,
+  iconContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  } as ViewStyle,
+});
+
+export default IconButton;
