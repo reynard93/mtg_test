@@ -12,3 +12,5 @@ export {
   getLandCards,
   type AnyCard,
 } from './sampleCards';
+export * from './cards';
+export { default as STARTER_CARDS } from './cards';
