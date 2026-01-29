@@ -160,7 +160,7 @@ export const AnimatedBackground = React.memo(function AnimatedBackground({
   return (
     <Animated.View style={containerStyle}>
       <AnimatedLinearGradient
-        colors={colors}
+        colors={colors as [string, string, ...string[]]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
         style={[styles.gradient, animatedStyle]}
@@ -178,7 +178,7 @@ export const AnimatedBackground = React.memo(function AnimatedBackground({
 // =============================================================================
 
 interface AuroraOverlayProps {
-  progress: Animated.SharedValue<number>;
+  progress: ReturnType<typeof useSharedValue<number>>;
   colors: string[];
 }
 
