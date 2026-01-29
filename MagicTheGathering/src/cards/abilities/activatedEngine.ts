@@ -20,7 +20,7 @@ import { CardInstance } from '../../types/card';
 import { Player } from '../../types/player';
 import { Phase, Step, StackItem, AbilityStackItem, TargetSelection } from '../../types/game';
 import { autoPayment } from '../../mana/manaPayment';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv4 } from '../../utils/uuid';
 
 /**
  * Result of checking if an ability can be activated

@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv4 } from './uuid';
 import { Card, CardInstance, Player, Phase, Step, ManaColor, Counter } from '../types';
 import { createStarterDeck } from '../data/cards';
 import { useGameStore } from '../store/gameStore';

@@ -2,7 +2,7 @@ import { CombatManager } from '../engine/combat';
 import { CardInstance, Card, CardType, Rarity, CreatureCard } from '../types/card';
 import { KeywordAbility } from '../types/abilities';
 import { ManaColor } from '../types/mana';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv4 } from '../utils/uuid';
 
 function createCreature(
   id: string,
