@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import Animated, {
   interpolateColor,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
 import { theme } from './theme';
 
 // =============================================================================
@@ -55,9 +56,17 @@ export function PlayerAvatar({
   const glowOpacity = useSharedValue(0);
   const glowScale = useSharedValue(1);
   const lifeColorProgress = useSharedValue(life <= LOW_LIFE_THRESHOLD ? 1 : 0);
+  
+  // Damage/heal animation state
+  const prevLife = useRef(life);
+  const shakeX = useSharedValue(0);
+  const healGlowOpacity = useSharedValue(0);
+  const damageFlashOpacity = useSharedValue(0);
+  const criticalPulse = useSharedValue(0);
 
   const sizeConfig = theme.componentSizes.avatar[size];
 
+  // Active glow animation
   useEffect(() => {
     if (isActive) {
       glowOpacity.value = withRepeat(
@@ -82,6 +91,54 @@ export function PlayerAvatar({
     }
   }, [isActive, glowOpacity, glowScale]);
 
+  // Life change detection - damage shake or heal glow
+  useEffect(() => {
+    const delta = life - prevLife.current;
+    
+    if (delta < 0) {
+      // Damage taken - shake and flash red
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+      
+      // Shake animation
+      shakeX.value = withSequence(
+        withTiming(-6, { duration: 50 }),
+        withTiming(6, { duration: 50 }),
+        withTiming(-4, { duration: 50 }),
+        withTiming(4, { duration: 50 }),
+        withTiming(-2, { duration: 50 }),
+        withTiming(0, { duration: 50 })
+      );
+      
+      // Red flash
+      damageFlashOpacity.value = 0.5;
+      damageFlashOpacity.value = withTiming(0, { duration: 400 });
+    } else if (delta > 0) {
+      // Life gained - green glow
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      
+      healGlowOpacity.value = 0.6;
+      healGlowOpacity.value = withTiming(0, { duration: 600 });
+    }
+    
+    prevLife.current = life;
+  }, [life, shakeX, damageFlashOpacity, healGlowOpacity]);
+
+  // Critical health warning pulse
+  useEffect(() => {
+    if (life <= LOW_LIFE_THRESHOLD && life > 0) {
+      criticalPulse.value = withRepeat(
+        withSequence(
+          withTiming(1, { duration: 500, easing: Easing.inOut(Easing.ease) }),
+          withTiming(0, { duration: 500, easing: Easing.inOut(Easing.ease) })
+        ),
+        -1,
+        true
+      );
+    } else {
+      criticalPulse.value = withTiming(0, { duration: 200 });
+    }
+  }, [life, criticalPulse]);
+
   useEffect(() => {
     lifeColorProgress.value = withTiming(
       life <= LOW_LIFE_THRESHOLD ? 1 : 0,
@@ -103,11 +160,32 @@ export function PlayerAvatar({
 
     return { color };
   });
+  
+  // Shake animation for damage
+  const animatedShakeStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: shakeX.value }],
+  }));
+  
+  // Heal glow effect
+  const animatedHealGlowStyle = useAnimatedStyle(() => ({
+    opacity: healGlowOpacity.value,
+  }));
+  
+  // Damage flash effect
+  const animatedDamageFlashStyle = useAnimatedStyle(() => ({
+    opacity: damageFlashOpacity.value,
+  }));
+  
+  // Critical health pulse
+  const animatedCriticalStyle = useAnimatedStyle(() => ({
+    opacity: criticalPulse.value * 0.6,
+    transform: [{ scale: 1 + criticalPulse.value * 0.1 }],
+  }));
 
   const avatarSource = typeof avatar === 'string' ? { uri: avatar } : avatar;
 
   return (
-    <View style={styles.container}>
+    <Animated.View style={[styles.container, animatedShakeStyle]}>
       {/* Avatar container */}
       <View
         style={[
@@ -119,6 +197,19 @@ export function PlayerAvatar({
           },
         ]}
       >
+        {/* Critical health pulse ring */}
+        <Animated.View
+          style={[
+            styles.criticalRing,
+            {
+              width: sizeConfig.size + 16,
+              height: sizeConfig.size + 16,
+              borderRadius: (sizeConfig.size + 16) / 2,
+            },
+            animatedCriticalStyle,
+          ]}
+        />
+        
         {/* Active glow ring */}
         <Animated.View
           style={[
@@ -129,6 +220,32 @@ export function PlayerAvatar({
               borderRadius: (sizeConfig.size + 12) / 2,
             },
             animatedGlowStyle,
+          ]}
+        />
+        
+        {/* Heal glow overlay */}
+        <Animated.View
+          style={[
+            styles.healGlow,
+            {
+              width: sizeConfig.size + 8,
+              height: sizeConfig.size + 8,
+              borderRadius: (sizeConfig.size + 8) / 2,
+            },
+            animatedHealGlowStyle,
+          ]}
+        />
+        
+        {/* Damage flash overlay */}
+        <Animated.View
+          style={[
+            styles.damageFlash,
+            {
+              width: sizeConfig.size,
+              height: sizeConfig.size,
+              borderRadius: sizeConfig.size / 2,
+            },
+            animatedDamageFlashStyle,
           ]}
         />
 
@@ -221,7 +338,7 @@ export function PlayerAvatar({
           {life}
         </Animated.Text>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -241,6 +358,20 @@ const styles = StyleSheet.create({
     position: 'absolute',
     backgroundColor: theme.colors.accent.gold,
     ...theme.shadows.glow,
+  } as ViewStyle,
+  criticalRing: {
+    position: 'absolute',
+    backgroundColor: theme.colors.semantic.danger,
+    ...theme.shadows.glowDanger,
+  } as ViewStyle,
+  healGlow: {
+    position: 'absolute',
+    backgroundColor: theme.colors.semantic.success,
+  } as ViewStyle,
+  damageFlash: {
+    position: 'absolute',
+    backgroundColor: theme.colors.semantic.danger,
+    zIndex: 10,
   } as ViewStyle,
   outerBorder: {
     position: 'absolute',

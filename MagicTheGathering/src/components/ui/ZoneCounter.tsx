@@ -4,9 +4,11 @@ import {
   Text,
   StyleSheet,
   ViewStyle,
-  TextStyle,
+  TextStyle as RNTextStyle,
   StyleProp,
 } from 'react-native';
+
+type TextStyle = RNTextStyle;
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -97,16 +99,45 @@ export function ZoneCounter({
 
   const config = ZONE_CONFIGS[zone];
 
+  // Delta tracking for floating indicator
+  const deltaValue = useSharedValue(0);
+  const deltaOpacity = useSharedValue(0);
+  const deltaTranslateY = useSharedValue(0);
+  const flashOpacity = useSharedValue(0);
+  const indicatorPulse = useSharedValue(0);
+
   // Animate count changes
   useEffect(() => {
     if (count !== prevCount.value) {
+      const delta = count - prevCount.value;
+      
+      // Scale animation
       countScale.value = withSequence(
         withSpring(1.3, { damping: 8, stiffness: 400 }),
         withSpring(1, { damping: 12, stiffness: 300 })
       );
+      
+      // Floating delta indicator
+      deltaValue.value = delta;
+      deltaOpacity.value = 1;
+      deltaTranslateY.value = 0;
+      deltaOpacity.value = withTiming(0, { duration: 1000 });
+      deltaTranslateY.value = withTiming(-30, { duration: 1000 });
+      
+      // Flash effect (green for increase, red for decrease)
+      flashOpacity.value = 0.4;
+      flashOpacity.value = withTiming(0, { duration: 400 });
+      
+      // Indicator pulse
+      indicatorPulse.value = 1;
+      indicatorPulse.value = withSequence(
+        withTiming(1.5, { duration: 150 }),
+        withTiming(1, { duration: 150 })
+      );
+      
       prevCount.value = count;
     }
-  }, [count, countScale, prevCount]);
+  }, [count, countScale, prevCount, deltaValue, deltaOpacity, deltaTranslateY, flashOpacity, indicatorPulse]);
 
   const handlePressIn = useCallback(() => {
     pressed.value = withSpring(1, { damping: 15, stiffness: 400 });
@@ -129,6 +160,22 @@ export function ZoneCounter({
   const animatedCountStyle = useAnimatedStyle(() => ({
     transform: [{ scale: countScale.value }],
   }));
+  
+  const animatedDeltaStyle = useAnimatedStyle(() => ({
+    opacity: deltaOpacity.value,
+    transform: [{ translateY: deltaTranslateY.value }],
+  }));
+  
+  const animatedFlashStyle = useAnimatedStyle(() => ({
+    opacity: flashOpacity.value,
+    backgroundColor: deltaValue.value >= 0 
+      ? theme.colors.semantic.success 
+      : theme.colors.semantic.danger,
+  }));
+  
+  const animatedIndicatorStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleX: indicatorPulse.value }],
+  }));
 
   return (
     <AnimatedPressable
@@ -145,12 +192,16 @@ export function ZoneCounter({
         end={{ x: 0, y: 1 }}
         style={styles.background}
       />
+      
+      {/* Flash effect */}
+      <Animated.View style={[styles.flash, animatedFlashStyle]} />
 
       {/* Zone indicator line */}
       <Animated.View
         style={[
           styles.zoneIndicator,
           { backgroundColor: config.color },
+          animatedIndicatorStyle,
         ]}
       />
 
@@ -165,6 +216,16 @@ export function ZoneCounter({
           ]}
         >
           {count}
+        </Animated.Text>
+      </Animated.View>
+      
+      {/* Floating delta indicator */}
+      <Animated.View style={[styles.deltaContainer, animatedDeltaStyle]}>
+        <Animated.Text style={[
+          styles.deltaText,
+          { color: deltaValue.value >= 0 ? theme.colors.semantic.successLight : theme.colors.semantic.dangerLight }
+        ]}>
+          {deltaValue.value >= 0 ? '+' : ''}{deltaValue.value}
         </Animated.Text>
       </Animated.View>
 
@@ -183,11 +244,16 @@ const styles = StyleSheet.create({
     minWidth: 48,
     height: 36,
     borderRadius: theme.borderRadius.md,
-    overflow: 'hidden',
+    overflow: 'visible', // Allow delta to overflow
     ...theme.shadows.sm,
   } as ViewStyle,
   background: {
     ...StyleSheet.absoluteFillObject,
+    borderRadius: theme.borderRadius.md,
+  } as ViewStyle,
+  flash: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: theme.borderRadius.md,
   } as ViewStyle,
   zoneIndicator: {
     position: 'absolute',
@@ -195,7 +261,21 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: 3,
+    borderTopLeftRadius: theme.borderRadius.md,
+    borderBottomLeftRadius: theme.borderRadius.md,
   } as ViewStyle,
+  deltaContainer: {
+    position: 'absolute',
+    top: -8,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  } as ViewStyle,
+  deltaText: {
+    fontSize: theme.typography.fontSize.xs,
+    fontWeight: theme.typography.fontWeight.bold,
+    fontFamily: theme.typography.fontFamily.mono,
+  } as TextStyle,
   content: {
     flex: 1,
     flexDirection: 'row',

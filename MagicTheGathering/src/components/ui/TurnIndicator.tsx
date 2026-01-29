@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,10 +13,20 @@ import Animated, {
   withSequence,
   withTiming,
   withRepeat,
+  withDelay,
   Easing,
+  interpolate,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
 import { theme } from './theme';
+
+// =============================================================================
+// PARTICLE CONFIG
+// =============================================================================
+
+const PARTICLE_COUNT = 8;
+const PARTICLE_ANGLES = Array.from({ length: PARTICLE_COUNT }, (_, i) => (i * 360) / PARTICLE_COUNT);
 
 // =============================================================================
 // TYPES
@@ -32,6 +42,51 @@ interface TurnIndicatorProps {
 // COMPONENT
 // =============================================================================
 
+// Particle component for celebration effect
+function CelebrationParticle({ angle, trigger }: { angle: number; trigger: { value: number } }) {
+  const animatedStyle = useAnimatedStyle(() => {
+    const progress = trigger.value;
+    const distance = interpolate(progress, [0, 1], [0, 60]);
+    const opacity = interpolate(progress, [0, 0.3, 1], [0, 1, 0]);
+    const scale = interpolate(progress, [0, 0.5, 1], [0.5, 1, 0.3]);
+    
+    const radians = (angle * Math.PI) / 180;
+    const translateX = Math.cos(radians) * distance;
+    const translateY = Math.sin(radians) * distance;
+    
+    return {
+      opacity,
+      transform: [
+        { translateX },
+        { translateY },
+        { scale },
+      ],
+    };
+  });
+  
+  return (
+    <Animated.View style={[styles.particle, animatedStyle]} />
+  );
+}
+
+// Burst ring effect
+function BurstRing({ trigger }: { trigger: { value: number } }) {
+  const animatedStyle = useAnimatedStyle(() => {
+    const progress = trigger.value;
+    const scale = interpolate(progress, [0, 1], [0.5, 2]);
+    const opacity = interpolate(progress, [0, 0.3, 1], [0, 0.6, 0]);
+    
+    return {
+      opacity,
+      transform: [{ scale }],
+    };
+  });
+  
+  return (
+    <Animated.View style={[styles.burstRing, animatedStyle]} />
+  );
+}
+
 export function TurnIndicator({
   turn,
   activePlayer,
@@ -40,17 +95,53 @@ export function TurnIndicator({
   const turnScale = useSharedValue(1);
   const glowOpacity = useSharedValue(0);
   const prevTurn = useSharedValue(turn);
+  const prevIsYourTurn = useRef(isYourTurn);
+  
+  // Celebration animation triggers
+  const celebrationTrigger = useSharedValue(0);
+  const shimmerPosition = useSharedValue(0);
 
   // Animate turn number changes
   useEffect(() => {
     if (turn !== prevTurn.value) {
       turnScale.value = withSequence(
-        withSpring(1.2, { damping: 8, stiffness: 400 }),
+        withSpring(1.3, { damping: 8, stiffness: 400 }),
         withSpring(1, { damping: 12, stiffness: 300 })
       );
+      
+      // Trigger burst effect on turn change
+      celebrationTrigger.value = 0;
+      celebrationTrigger.value = withTiming(1, { duration: 600, easing: Easing.out(Easing.ease) });
+      
       prevTurn.value = turn;
     }
-  }, [turn, turnScale, prevTurn]);
+  }, [turn, turnScale, prevTurn, celebrationTrigger]);
+
+  // Celebration when it becomes your turn
+  useEffect(() => {
+    if (isYourTurn && !prevIsYourTurn.current) {
+      // Haptic feedback
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      
+      // Particles and burst
+      celebrationTrigger.value = 0;
+      celebrationTrigger.value = withTiming(1, { duration: 800, easing: Easing.out(Easing.ease) });
+      
+      // Shimmer sweep
+      shimmerPosition.value = 0;
+      shimmerPosition.value = withDelay(
+        200,
+        withTiming(1, { duration: 600, easing: Easing.inOut(Easing.ease) })
+      );
+      
+      // Extra scale bounce
+      turnScale.value = withSequence(
+        withSpring(1.15, { damping: 6, stiffness: 300 }),
+        withSpring(1, { damping: 10, stiffness: 200 })
+      );
+    }
+    prevIsYourTurn.current = isYourTurn;
+  }, [isYourTurn, celebrationTrigger, shimmerPosition, turnScale]);
 
   // Glow animation when it's your turn
   useEffect(() => {
@@ -75,6 +166,13 @@ export function TurnIndicator({
   const animatedGlowStyle = useAnimatedStyle(() => ({
     opacity: glowOpacity.value,
   }));
+  
+  const animatedShimmerStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: interpolate(shimmerPosition.value, [0, 1], [-100, 200]) },
+    ],
+    opacity: interpolate(shimmerPosition.value, [0, 0.5, 1], [0, 0.4, 0]),
+  }));
 
   return (
     <View style={styles.container}>
@@ -88,6 +186,16 @@ export function TurnIndicator({
 
       {/* Your turn glow */}
       <Animated.View style={[styles.yourTurnGlow, animatedGlowStyle]} />
+      
+      {/* Shimmer effect */}
+      <Animated.View style={[styles.shimmer, animatedShimmerStyle]}>
+        <LinearGradient
+          colors={['transparent', 'rgba(201, 162, 39, 0.4)', 'transparent']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.shimmerGradient}
+        />
+      </Animated.View>
 
       {/* Border */}
       <View style={[styles.border, isYourTurn && styles.borderActive]} />
@@ -100,6 +208,18 @@ export function TurnIndicator({
           <Animated.Text style={[styles.turnNumber, animatedTurnStyle]}>
             {turn}
           </Animated.Text>
+          
+          {/* Celebration effects - particles */}
+          <View style={styles.particleContainer}>
+            {PARTICLE_ANGLES.map((angle, index) => (
+              <CelebrationParticle 
+                key={index} 
+                angle={angle} 
+                trigger={celebrationTrigger} 
+              />
+            ))}
+            <BurstRing trigger={celebrationTrigger} />
+          </View>
         </View>
 
         {/* Divider */}
@@ -149,6 +269,16 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: theme.colors.accent.gold,
   } as ViewStyle,
+  shimmer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    bottom: 0,
+    width: 60,
+  } as ViewStyle,
+  shimmerGradient: {
+    flex: 1,
+  } as ViewStyle,
   border: {
     ...StyleSheet.absoluteFillObject,
     borderRadius: theme.borderRadius.lg,
@@ -156,6 +286,30 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border.default,
   } as ViewStyle,
   borderActive: {
+    borderColor: theme.colors.accent.gold,
+  } as ViewStyle,
+  particleContainer: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    width: 0,
+    height: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  } as ViewStyle,
+  particle: {
+    position: 'absolute',
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: theme.colors.accent.gold,
+  } as ViewStyle,
+  burstRing: {
+    position: 'absolute',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 2,
     borderColor: theme.colors.accent.gold,
   } as ViewStyle,
   content: {

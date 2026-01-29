@@ -50,11 +50,19 @@ export function IconButton({
   variant = 'default',
 }: IconButtonProps): React.ReactElement {
   const pressed = useSharedValue(0);
+  const rippleScale = useSharedValue(0);
+  const rippleOpacity = useSharedValue(0);
   const sizeConfig = theme.componentSizes.iconButton[size];
 
   const handlePressIn = useCallback(() => {
     pressed.value = withSpring(1, { damping: 15, stiffness: 400 });
-  }, [pressed]);
+    
+    // Trigger ripple effect
+    rippleScale.value = 0;
+    rippleOpacity.value = 0.4;
+    rippleScale.value = withTiming(2.5, { duration: 400 });
+    rippleOpacity.value = withTiming(0, { duration: 500 });
+  }, [pressed, rippleScale, rippleOpacity]);
 
   const handlePressOut = useCallback(() => {
     pressed.value = withSpring(0, { damping: 15, stiffness: 300 });
@@ -78,6 +86,13 @@ export function IconButton({
   const animatedGlowStyle = useAnimatedStyle(() => {
     return {
       opacity: interpolate(pressed.value, [0, 1], [0, 0.6]),
+    };
+  });
+  
+  const animatedRippleStyle = useAnimatedStyle(() => {
+    return {
+      transform: [{ scale: rippleScale.value }],
+      opacity: rippleOpacity.value,
     };
   });
 
@@ -113,6 +128,19 @@ export function IconButton({
           ]}
         />
       )}
+
+      {/* Ripple effect */}
+      <Animated.View
+        style={[
+          styles.ripple,
+          {
+            width: sizeConfig.size,
+            height: sizeConfig.size,
+            borderRadius: sizeConfig.size / 2,
+          },
+          animatedRippleStyle,
+        ]}
+      />
 
       {/* Press glow effect */}
       <Animated.View
@@ -166,6 +194,10 @@ const styles = StyleSheet.create({
   } as ViewStyle,
   gradient: {
     ...StyleSheet.absoluteFillObject,
+  } as ViewStyle,
+  ripple: {
+    position: 'absolute',
+    backgroundColor: theme.colors.accent.goldLight,
   } as ViewStyle,
   glow: {
     ...StyleSheet.absoluteFillObject,
