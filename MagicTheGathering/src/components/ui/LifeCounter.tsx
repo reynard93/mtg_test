@@ -13,7 +13,10 @@ import Animated, {
   withSpring,
   withSequence,
   withTiming,
+  withDelay,
   interpolateColor,
+  interpolate,
+  runOnJS,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -54,6 +57,14 @@ export function LifeCounter({
   const lifeColorProgress = useSharedValue(life <= LOW_LIFE_THRESHOLD ? 1 : 0);
   const decrementPressed = useSharedValue(0);
   const incrementPressed = useSharedValue(0);
+  
+  // New animation values for damage/heal effects
+  const shakeX = useSharedValue(0);
+  const damageFlash = useSharedValue(0);
+  const healGlow = useSharedValue(0);
+  const deltaDisplay = useSharedValue(0);
+  const deltaOpacity = useSharedValue(0);
+  const lastLife = useRef(life);
 
   const repeatIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isLongPressing = useRef(false);
@@ -66,6 +77,44 @@ export function LifeCounter({
     );
   }, [life, lifeColorProgress]);
 
+  // Detect life changes and animate appropriately
+  useEffect(() => {
+    const delta = life - lastLife.current;
+    if (delta !== 0) {
+      deltaDisplay.value = delta;
+      
+      if (delta < 0) {
+        // Damage: red flash + shake
+        damageFlash.value = withSequence(
+          withTiming(0.6, { duration: 50 }),
+          withTiming(0, { duration: 300 })
+        );
+        shakeX.value = withSequence(
+          withTiming(-4, { duration: 30 }),
+          withTiming(4, { duration: 30 }),
+          withTiming(-3, { duration: 30 }),
+          withTiming(3, { duration: 30 }),
+          withTiming(-2, { duration: 30 }),
+          withTiming(0, { duration: 30 })
+        );
+      } else {
+        // Heal: green glow
+        healGlow.value = withSequence(
+          withTiming(0.5, { duration: 100 }),
+          withTiming(0, { duration: 400 })
+        );
+      }
+      
+      // Show floating delta
+      deltaOpacity.value = withSequence(
+        withTiming(1, { duration: 100 }),
+        withDelay(500, withTiming(0, { duration: 300 }))
+      );
+      
+      lastLife.current = life;
+    }
+  }, [life, damageFlash, healGlow, shakeX, deltaDisplay, deltaOpacity]);
+
   const animateLifeChange = useCallback(() => {
     lifeScale.value = withSequence(
       withSpring(1.15, { damping: 8, stiffness: 400 }),
@@ -75,7 +124,7 @@ export function LifeCounter({
 
   const handleIncrement = useCallback(() => {
     if (life < maxLife) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       onChange(life + 1);
       animateLifeChange();
     }
@@ -83,7 +132,7 @@ export function LifeCounter({
 
   const handleDecrement = useCallback(() => {
     if (life > minLife) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
       onChange(life - 1);
       animateLifeChange();
     }
@@ -143,7 +192,10 @@ export function LifeCounter({
     );
 
     return {
-      transform: [{ scale: lifeScale.value }],
+      transform: [
+        { scale: lifeScale.value },
+        { translateX: shakeX.value },
+      ],
       color,
     };
   });
@@ -162,8 +214,34 @@ export function LifeCounter({
     opacity: lifeColorProgress.value * 0.4,
   }));
 
+  // Damage flash overlay
+  const animatedDamageFlashStyle = useAnimatedStyle(() => ({
+    opacity: damageFlash.value,
+  }));
+
+  // Heal glow overlay
+  const animatedHealGlowStyle = useAnimatedStyle(() => ({
+    opacity: healGlow.value,
+  }));
+
+  // Floating delta indicator
+  const animatedDeltaStyle = useAnimatedStyle(() => ({
+    opacity: deltaOpacity.value,
+    transform: [
+      { translateY: interpolate(deltaOpacity.value, [0, 1], [-20, -40]) },
+    ],
+  }));
+
+  const deltaValue = deltaDisplay.value;
+
   return (
-    <View style={styles.container}>
+    <View 
+      style={styles.container}
+      accessibilityRole="adjustable"
+      accessibilityLabel={`Life counter: ${life}`}
+      accessibilityValue={{ now: life, min: minLife, max: maxLife }}
+      accessibilityHint="Swipe up to increase, swipe down to decrease, or use buttons"
+    >
       {/* Background */}
       <LinearGradient
         colors={['#241E2B', '#1A1520']}
@@ -175,10 +253,26 @@ export function LifeCounter({
       {/* Danger glow when low life */}
       <Animated.View style={[styles.dangerGlow, animatedGlowStyle]} />
 
+      {/* Damage flash overlay */}
+      <Animated.View style={[styles.damageFlash, animatedDamageFlashStyle]} />
+
+      {/* Heal glow overlay */}
+      <Animated.View style={[styles.healGlow, animatedHealGlowStyle]} />
+
       {/* Decorative border */}
       <View style={styles.borderOuter}>
         <View style={styles.borderInner} />
       </View>
+
+      {/* Floating delta indicator */}
+      <Animated.View style={[styles.deltaContainer, animatedDeltaStyle]}>
+        <Text style={[
+          styles.deltaText,
+          { color: deltaValue > 0 ? theme.colors.semantic.success : theme.colors.semantic.danger }
+        ]}>
+          {deltaValue > 0 ? `+${deltaValue}` : deltaValue}
+        </Text>
+      </Animated.View>
 
       {/* Content */}
       <View style={styles.content}>
@@ -190,6 +284,9 @@ export function LifeCounter({
           onLongPress={() => startLongPress(handleDecrement)}
           delayLongPress={LONG_PRESS_DELAY}
           style={styles.buttonTouchArea}
+          accessibilityRole="button"
+          accessibilityLabel="Decrease life"
+          accessibilityHint="Tap to decrease life by 1, hold to decrease continuously"
         >
           <Animated.View style={[styles.button, animatedDecrementStyle]}>
             <LinearGradient
@@ -218,6 +315,9 @@ export function LifeCounter({
           onLongPress={() => startLongPress(handleIncrement)}
           delayLongPress={LONG_PRESS_DELAY}
           style={styles.buttonTouchArea}
+          accessibilityRole="button"
+          accessibilityLabel="Increase life"
+          accessibilityHint="Tap to increase life by 1, hold to increase continuously"
         >
           <Animated.View style={[styles.button, animatedIncrementStyle]}>
             <LinearGradient
@@ -259,6 +359,32 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: theme.colors.semantic.danger,
   } as ViewStyle,
+  damageFlash: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: theme.colors.semantic.danger,
+    borderRadius: theme.borderRadius.lg,
+  } as ViewStyle,
+  healGlow: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: theme.colors.semantic.success,
+    borderRadius: theme.borderRadius.lg,
+  } as ViewStyle,
+  deltaContainer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 10,
+  } as ViewStyle,
+  deltaText: {
+    fontSize: theme.typography.fontSize['2xl'],
+    fontWeight: theme.typography.fontWeight.bold,
+    fontFamily: theme.typography.fontFamily.mono,
+    textShadowColor: 'rgba(0, 0, 0, 0.8)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
+  } as TextStyle,
   borderOuter: {
     ...StyleSheet.absoluteFillObject,
     borderRadius: theme.borderRadius.lg,

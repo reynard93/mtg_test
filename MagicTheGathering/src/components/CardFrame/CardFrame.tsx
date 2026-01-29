@@ -1,9 +1,9 @@
-import React, { ReactNode } from 'react';
+import React, { ReactNode, useMemo } from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-native-svg';
 import { ManaColor } from '../../types/mana';
-import { getFrameColors, getSplitFrameGradient, FrameColorPalette } from './FrameColors';
+import { getFrameColors, getSplitFrameGradient, FrameColorPalette, GradientColors } from './FrameColors';
 import { CardBorder, BorderStyle } from './CardBorder';
 
 export type CardType = 
@@ -70,15 +70,20 @@ export const PowerToughnessSlot: React.FC<FrameSlotProps> = ({ children, style }
 
 /**
  * Renders the legendary crown decoration
+ * MEMOIZED: Prevents re-render when palette/width unchanged
  */
-const LegendaryCrown: React.FC<{ palette: FrameColorPalette; width: number }> = ({
+const LegendaryCrown: React.FC<{ palette: FrameColorPalette; width: number }> = React.memo(({
   palette,
   width,
 }) => {
-  const crownHeight = width * 0.06;
+  // MEMOIZED: Crown height calculation
+  const crownHeight = useMemo(() => width * 0.06, [width]);
+  
+  // MEMOIZED: Style object to prevent recreation
+  const crownStyle = useMemo(() => [styles.legendaryCrown, { height: crownHeight }], [crownHeight]);
   
   return (
-    <View style={[styles.legendaryCrown, { height: crownHeight }]}>
+    <View style={crownStyle}>
       <Svg width="100%" height={crownHeight} viewBox="0 0 100 10">
         <Defs>
           <SvgGradient id="crownGradient" x1="0" y1="0" x2="0" y2="1">
@@ -97,24 +102,44 @@ const LegendaryCrown: React.FC<{ palette: FrameColorPalette; width: number }> = 
       </Svg>
     </View>
   );
-};
+});
 
 /**
  * Inner frame gradient background
+ * MEMOIZED: Prevents re-render when colors/palette unchanged
  */
 const FrameBackground: React.FC<{
   colors: ManaColor[];
   palette: FrameColorPalette;
   isTwoColor: boolean;
-}> = ({ colors, palette, isTwoColor }) => {
+}> = React.memo(({ colors, palette, isTwoColor }) => {
+  // MEMOIZED: Gradient colors calculation (expensive for split frames)
+  const gradientColors: GradientColors = useMemo(() => {
+    if (isTwoColor) {
+      return getSplitFrameGradient(colors);
+    }
+    return [palette.gradientStart, palette.gradientEnd] as const;
+  }, [colors, palette.gradientStart, palette.gradientEnd, isTwoColor]);
+
+  // MEMOIZED: Gradient configuration objects
+  const horizontalGradient = useMemo(() => ({
+    start: { x: 0, y: 0 } as const,
+    end: { x: 1, y: 0 } as const,
+    locations: [0, 0.45, 0.55, 1] as const,
+  }), []);
+
+  const verticalGradient = useMemo(() => ({
+    start: { x: 0, y: 0 } as const,
+    end: { x: 0, y: 1 } as const,
+  }), []);
+
   if (isTwoColor) {
-    const gradientColors = getSplitFrameGradient(colors);
     return (
       <LinearGradient
-        colors={gradientColors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        locations={[0, 0.45, 0.55, 1]}
+        colors={gradientColors as any}
+        start={horizontalGradient.start}
+        end={horizontalGradient.end}
+        locations={horizontalGradient.locations as any}
         style={StyleSheet.absoluteFill}
       />
     );
@@ -122,13 +147,13 @@ const FrameBackground: React.FC<{
 
   return (
     <LinearGradient
-      colors={[palette.gradientStart, palette.gradientEnd]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 0, y: 1 }}
+      colors={gradientColors as any}
+      start={verticalGradient.start}
+      end={verticalGradient.end}
       style={StyleSheet.absoluteFill}
     />
   );
-};
+});
 
 /**
  * CardFrame - Main MTG card frame component
@@ -136,8 +161,10 @@ const FrameBackground: React.FC<{
  * Provides the colored frame that surrounds card content.
  * Handles single color, two-color (split), and multicolor (gold) frames.
  * Includes areas for name, mana cost, art, type line, text box, and P/T.
+ * 
+ * MEMOIZED: Prevents re-render unless colors, width, borderStyle, or isLegendary change
  */
-export const CardFrame: React.FC<CardFrameProps> = ({
+export const CardFrame: React.FC<CardFrameProps> = React.memo(({
   cardType: _cardType, // Reserved for future card-type-specific styling
   colors,
   isLegendary = false,
@@ -146,46 +173,95 @@ export const CardFrame: React.FC<CardFrameProps> = ({
   borderStyle = 'black',
   style,
 }) => {
-  const height = width / CARD_ASPECT_RATIO;
-  const palette = getFrameColors(colors);
+  // MEMOIZED: Color palette calculation (expensive)
+  const palette = useMemo(() => getFrameColors(colors), [colors]);
+  
+  // MEMOIZED: Dimension calculations
+  const dimensions = useMemo(() => {
+    const height = width / CARD_ASPECT_RATIO;
+    const frameMargin = width * 0.032;
+    const innerWidth = width - frameMargin * 2;
+    const innerHeight = height - frameMargin * 2;
+    
+    return {
+      height,
+      frameMargin,
+      innerWidth,
+      innerHeight,
+      titleBarHeight: innerHeight * 0.08,
+      artHeight: innerHeight * 0.42,
+      typeLineHeight: innerHeight * 0.065,
+      textBoxHeight: innerHeight * 0.35,
+      frameRadius: width * 0.024,
+    };
+  }, [width]);
+  
   const isTwoColor = colors.length === 2;
-  
-  // Frame dimensions (percentages of card size)
-  const frameMargin = width * 0.032;
-  const innerWidth = width - frameMargin * 2;
-  const innerHeight = height - frameMargin * 2;
-  
-  // Section heights
-  const titleBarHeight = innerHeight * 0.08;
-  const artHeight = innerHeight * 0.42;
-  const typeLineHeight = innerHeight * 0.065;
-  const textBoxHeight = innerHeight * 0.35;
-  
-  const frameRadius = width * 0.024;
+
+  // MEMOIZED: Style objects to prevent recreation on every render
+  const frameContainerStyle = useMemo(() => 
+    [styles.frameContainer, { margin: dimensions.frameMargin }], 
+    [dimensions.frameMargin]
+  );
+
+  const titleBarStyle = useMemo(() => [
+    styles.titleBar,
+    {
+      height: dimensions.titleBarHeight,
+      marginTop: isLegendary ? 0 : dimensions.frameMargin * 0.5,
+      marginHorizontal: dimensions.frameMargin * 0.5,
+      borderRadius: dimensions.frameRadius,
+      backgroundColor: palette.textBoxBg,
+      borderColor: palette.textBoxBorder,
+    },
+  ], [dimensions, isLegendary, palette.textBoxBg, palette.textBoxBorder]);
+
+  const artFrameStyle = useMemo(() => [
+    styles.artFrame,
+    {
+      height: dimensions.artHeight,
+      marginHorizontal: dimensions.frameMargin * 0.5,
+      marginTop: dimensions.frameMargin * 0.3,
+      borderColor: palette.shadow,
+    },
+  ], [dimensions, palette.shadow]);
+
+  const typeLineStyle = useMemo(() => [
+    styles.typeLine,
+    {
+      height: dimensions.typeLineHeight,
+      marginHorizontal: dimensions.frameMargin * 0.5,
+      marginTop: dimensions.frameMargin * 0.3,
+      borderRadius: dimensions.frameRadius,
+      backgroundColor: palette.textBoxBg,
+      borderColor: palette.textBoxBorder,
+    },
+  ], [dimensions, palette.textBoxBg, palette.textBoxBorder]);
+
+  const textBoxStyle = useMemo(() => [
+    styles.textBox,
+    {
+      height: dimensions.textBoxHeight,
+      marginHorizontal: dimensions.frameMargin * 0.5,
+      marginTop: dimensions.frameMargin * 0.3,
+      marginBottom: dimensions.frameMargin * 0.5,
+      borderRadius: dimensions.frameRadius,
+      backgroundColor: palette.textBoxBg,
+      borderColor: palette.textBoxBorder,
+    },
+  ], [dimensions, palette.textBoxBg, palette.textBoxBorder]);
 
   return (
     <CardBorder borderStyle={borderStyle} width={width} style={style}>
-      <View style={[styles.frameContainer, { margin: frameMargin }]}>
+      <View style={frameContainerStyle}>
         {/* Frame background */}
         <FrameBackground colors={colors} palette={palette} isTwoColor={isTwoColor} />
         
         {/* Legendary crown */}
-        {isLegendary && <LegendaryCrown palette={palette} width={innerWidth} />}
+        {isLegendary && <LegendaryCrown palette={palette} width={dimensions.innerWidth} />}
         
         {/* Title bar area (name + mana cost) */}
-        <View
-          style={[
-            styles.titleBar,
-            {
-              height: titleBarHeight,
-              marginTop: isLegendary ? 0 : frameMargin * 0.5,
-              marginHorizontal: frameMargin * 0.5,
-              borderRadius: frameRadius,
-              backgroundColor: palette.textBoxBg,
-              borderColor: palette.textBoxBorder,
-            },
-          ]}
-        >
+        <View style={titleBarStyle}>
           <View style={styles.titleBarInner}>
             <View style={styles.nameArea} />
             <View style={styles.manaCostArea} />
@@ -193,50 +269,15 @@ export const CardFrame: React.FC<CardFrameProps> = ({
         </View>
         
         {/* Art frame */}
-        <View
-          style={[
-            styles.artFrame,
-            {
-              height: artHeight,
-              marginHorizontal: frameMargin * 0.5,
-              marginTop: frameMargin * 0.3,
-              borderColor: palette.shadow,
-            },
-          ]}
-        >
+        <View style={artFrameStyle}>
           <View style={styles.artInner} />
         </View>
         
         {/* Type line */}
-        <View
-          style={[
-            styles.typeLine,
-            {
-              height: typeLineHeight,
-              marginHorizontal: frameMargin * 0.5,
-              marginTop: frameMargin * 0.3,
-              borderRadius: frameRadius,
-              backgroundColor: palette.textBoxBg,
-              borderColor: palette.textBoxBorder,
-            },
-          ]}
-        />
+        <View style={typeLineStyle} />
         
         {/* Text box */}
-        <View
-          style={[
-            styles.textBox,
-            {
-              height: textBoxHeight,
-              marginHorizontal: frameMargin * 0.5,
-              marginTop: frameMargin * 0.3,
-              marginBottom: frameMargin * 0.5,
-              borderRadius: frameRadius,
-              backgroundColor: palette.textBoxBg,
-              borderColor: palette.textBoxBorder,
-            },
-          ]}
-        >
+        <View style={textBoxStyle}>
           {/* Inner texture/pattern overlay */}
           <View style={styles.textBoxTexture} />
         </View>
@@ -248,7 +289,17 @@ export const CardFrame: React.FC<CardFrameProps> = ({
       </View>
     </CardBorder>
   );
-};
+}, (prevProps, nextProps) => {
+  // Custom comparison: Only re-render if these props change
+  return (
+    prevProps.width === nextProps.width &&
+    prevProps.borderStyle === nextProps.borderStyle &&
+    prevProps.isLegendary === nextProps.isLegendary &&
+    prevProps.cardType === nextProps.cardType &&
+    prevProps.colors.length === nextProps.colors.length &&
+    prevProps.colors.every((color, i) => color === nextProps.colors[i])
+  );
+});
 
 const styles = StyleSheet.create({
   frameContainer: {

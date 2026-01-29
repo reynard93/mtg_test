@@ -327,6 +327,101 @@ export const gradients = {
 } as const;
 
 // =============================================================================
+// ANIMATED GRADIENT PRESETS
+// =============================================================================
+
+/**
+ * Animated gradient color sets for use with react-native-reanimated
+ * These provide the start/end colors for interpolation in animated backgrounds
+ */
+export const animatedGradients = {
+  // Arcane shift - mysterious purple to blue transition
+  arcaneShift: {
+    colorSets: [
+      ['#1A1520', '#241E2B'], // Base dark purple
+      ['#1E1A2E', '#2A2040'], // Shifted purple
+      ['#1A2030', '#202838'], // Purple to blue
+      ['#1A1520', '#241E2B'], // Back to base
+    ],
+    duration: 8000, // ms per full cycle
+  },
+
+  // Fire glow - warm ember pulsing
+  fireGlow: {
+    colorSets: [
+      ['#1A1510', '#2A1E15'], // Dim ember
+      ['#2A1A12', '#3D2518'], // Warming
+      ['#3D2015', '#4D2A1A'], // Hot
+      ['#2A1A12', '#3D2518'], // Cooling
+      ['#1A1510', '#2A1E15'], // Dim again
+    ],
+    duration: 4000,
+  },
+
+  // Forest breeze - calming green shifting
+  forestBreeze: {
+    colorSets: [
+      ['#0D150E', '#152018'], // Deep forest
+      ['#101810', '#182520'], // Lighter
+      ['#0D150E', '#152018'], // Back
+    ],
+    duration: 6000,
+  },
+
+  // Void pulse - dark arcane pulsing
+  voidPulse: {
+    colorSets: [
+      ['#0D0B0E', '#1A1520'], // Void black
+      ['#120E14', '#1F192A'], // Slight purple
+      ['#0D0B0E', '#1A1520'], // Back to void
+    ],
+    duration: 5000,
+  },
+
+  // Mana surge - cycling through mana colors subtly
+  manaSurge: {
+    colorSets: [
+      ['#1A1520', '#241E2B'], // Base
+      ['#1A1A20', '#202030'], // Blue hint
+      ['#1A1515', '#241A1A'], // Red hint
+      ['#151A15', '#1A2518'], // Green hint
+      ['#1A1A18', '#242420'], // White hint
+      ['#1A1520', '#241E2B'], // Back to base
+    ],
+    duration: 12000,
+  },
+} as const;
+
+// =============================================================================
+// COLOR ANIMATION CONSTANTS
+// =============================================================================
+
+export const colorAnimation = {
+  // Speed presets for background color shifts
+  speed: {
+    slow: 10000,    // 10s - subtle ambient
+    medium: 6000,   // 6s - noticeable but calm
+    fast: 3000,     // 3s - active/combat
+    instant: 500,   // 0.5s - immediate feedback
+  },
+
+  // Glow intensity presets (opacity values)
+  glowIntensity: {
+    subtle: 0.1,
+    medium: 0.25,
+    strong: 0.4,
+    intense: 0.6,
+  },
+
+  // Pulse timing
+  pulse: {
+    breathe: 2000,  // 2s - calm breathing effect
+    heartbeat: 800, // 0.8s - life/damage pulse
+    alert: 400,     // 0.4s - attention/warning
+  },
+} as const;
+
+// =============================================================================
 // THEME OBJECT
 // =============================================================================
 
@@ -339,6 +434,8 @@ export const theme = {
   animation,
   componentSizes,
   gradients,
+  animatedGradients,
+  colorAnimation,
 } as const;
 
 export type Theme = typeof theme;
@@ -350,5 +447,7 @@ export type Shadows = typeof shadows;
 export type Animation = typeof animation;
 export type ComponentSizes = typeof componentSizes;
 export type Gradients = typeof gradients;
+export type AnimatedGradients = typeof animatedGradients;
+export type ColorAnimation = typeof colorAnimation;
 
 export default theme;

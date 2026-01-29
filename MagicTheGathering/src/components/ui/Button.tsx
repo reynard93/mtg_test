@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import {
   Pressable,
   Text,
@@ -6,13 +6,18 @@ import {
   ViewStyle,
   TextStyle,
   StyleProp,
+  ActivityIndicator,
 } from 'react-native';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
   withTiming,
+  withRepeat,
+  withSequence,
   interpolate,
+  Easing,
+  cancelAnimation,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -29,9 +34,14 @@ interface ButtonProps {
   variant?: ButtonVariant;
   size?: ButtonSize;
   disabled?: boolean;
+  loading?: boolean;
   onPress?: () => void;
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** Accessibility label for screen readers */
+  accessibilityLabel?: string;
+  /** Accessibility hint describing button action */
+  accessibilityHint?: string;
 }
 
 // =============================================================================
@@ -79,27 +89,74 @@ export function Button({
   variant = 'primary',
   size = 'md',
   disabled = false,
+  loading = false,
   onPress,
   children,
   style,
+  accessibilityLabel,
+  accessibilityHint,
 }: ButtonProps): React.ReactElement {
   const pressed = useSharedValue(0);
+  const shimmerPosition = useSharedValue(-1);
+  const loadingPulse = useSharedValue(1);
   const config = variantConfigs[variant];
   const sizeConfig = theme.componentSizes.button[size];
+  const isDisabled = disabled || loading;
+
+  // Shimmer animation (subtle sweep effect)
+  useEffect(() => {
+    if (!isDisabled && variant === 'primary') {
+      shimmerPosition.value = withRepeat(
+        withSequence(
+          withTiming(-1, { duration: 0 }),
+          withTiming(2, { duration: 2000, easing: Easing.inOut(Easing.ease) })
+        ),
+        -1,
+        false
+      );
+    } else {
+      cancelAnimation(shimmerPosition);
+      shimmerPosition.value = -1;
+    }
+    return () => cancelAnimation(shimmerPosition);
+  }, [isDisabled, variant, shimmerPosition]);
+
+  // Loading pulse animation
+  useEffect(() => {
+    if (loading) {
+      loadingPulse.value = withRepeat(
+        withSequence(
+          withTiming(0.7, { duration: 600 }),
+          withTiming(1, { duration: 600 })
+        ),
+        -1,
+        true
+      );
+    } else {
+      cancelAnimation(loadingPulse);
+      loadingPulse.value = 1;
+    }
+    return () => cancelAnimation(loadingPulse);
+  }, [loading, loadingPulse]);
 
   const handlePressIn = useCallback(() => {
+    if (isDisabled) return;
     pressed.value = withSpring(1, { damping: 15, stiffness: 400 });
-  }, [pressed]);
+  }, [pressed, isDisabled]);
 
   const handlePressOut = useCallback(() => {
     pressed.value = withSpring(0, { damping: 15, stiffness: 300 });
   }, [pressed]);
 
   const handlePress = useCallback(() => {
-    if (disabled) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (isDisabled) return;
+    // Contextual haptic based on variant
+    const hapticStyle = variant === 'danger' 
+      ? Haptics.ImpactFeedbackStyle.Heavy 
+      : Haptics.ImpactFeedbackStyle.Medium;
+    Haptics.impactAsync(hapticStyle);
     onPress?.();
-  }, [disabled, onPress]);
+  }, [isDisabled, variant, onPress]);
 
   const animatedContainerStyle = useAnimatedStyle(() => {
     const scale = interpolate(pressed.value, [0, 1], [1, 0.96]);
@@ -107,7 +164,7 @@ export function Button({
 
     return {
       transform: [{ scale }, { translateY }],
-      opacity: withTiming(disabled ? 0.5 : 1, { duration: 150 }),
+      opacity: withTiming(isDisabled ? 0.5 : 1, { duration: 150 }),
     };
   });
 
@@ -123,12 +180,29 @@ export function Button({
     };
   });
 
+  const animatedShimmerStyle = useAnimatedStyle(() => {
+    return {
+      transform: [{ translateX: shimmerPosition.value * 100 }],
+      opacity: interpolate(shimmerPosition.value, [-1, 0, 1, 2], [0, 0.3, 0.3, 0]),
+    };
+  });
+
+  const animatedLoadingStyle = useAnimatedStyle(() => {
+    return {
+      opacity: loadingPulse.value,
+    };
+  });
+
   return (
     <AnimatedPressable
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       onPress={handlePress}
-      disabled={disabled}
+      disabled={isDisabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel || (typeof children === 'string' ? children : undefined)}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={[
         styles.container,
         {
@@ -156,21 +230,42 @@ export function Button({
         style={[styles.gradient, styles.pressedGradient, animatedPressedGradientStyle]}
       />
 
+      {/* Shimmer effect (primary variant only) */}
+      {variant === 'primary' && (
+        <Animated.View style={[styles.shimmer, animatedShimmerStyle]}>
+          <LinearGradient
+            colors={['transparent', 'rgba(255, 255, 255, 0.3)', 'transparent']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
+      )}
+
       {/* Inner highlight */}
       <Animated.View style={styles.innerHighlight} />
 
       {/* Content */}
-      <Text
-        style={[
-          styles.text,
-          {
-            fontSize: sizeConfig.fontSize,
-            color: config.textColor,
-          },
-        ]}
-      >
-        {children}
-      </Text>
+      {loading ? (
+        <Animated.View style={animatedLoadingStyle}>
+          <ActivityIndicator 
+            size="small" 
+            color={config.textColor} 
+          />
+        </Animated.View>
+      ) : (
+        <Text
+          style={[
+            styles.text,
+            {
+              fontSize: sizeConfig.fontSize,
+              color: config.textColor,
+            },
+          ]}
+        >
+          {children}
+        </Text>
+      )}
     </AnimatedPressable>
   );
 }
@@ -197,6 +292,13 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
+  } as ViewStyle,
+  shimmer: {
+    position: 'absolute',
+    top: 0,
+    left: '-50%',
+    width: '50%',
+    height: '100%',
   } as ViewStyle,
   innerHighlight: {
     position: 'absolute',

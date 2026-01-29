@@ -38,7 +38,13 @@ const HYBRID_SYMBOLS: HybridManaSymbol[] = [
 
 const PHYREXIAN_SYMBOLS: PhyrexianManaSymbol[] = ['W/P', 'U/P', 'B/P', 'R/P', 'G/P'];
 
-export const ManaSymbol: React.FC<ManaSymbolProps> = ({ symbol, size = 24, style }) => {
+/**
+ * ManaSymbol - Renders MTG mana symbols
+ * 
+ * MEMOIZED: Prevents re-render when symbol, size, or style unchanged.
+ * Critical optimization since mana symbols are rendered many times per card.
+ */
+export const ManaSymbol: React.FC<ManaSymbolProps> = React.memo(({ symbol, size = 24, style }) => {
   const upperSymbol = symbol.toUpperCase();
   
   // Check for colored mana
@@ -82,6 +88,6 @@ export const ManaSymbol: React.FC<ManaSymbolProps> = ({ symbol, size = 24, style
   
   // Fallback for unknown symbols - render as generic
   return <GenericMana amount={symbol} size={size} style={style} />;
-};
+});
 
 export default ManaSymbol;
