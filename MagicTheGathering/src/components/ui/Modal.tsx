@@ -96,11 +96,22 @@ export function Modal({
       <View style={styles.container}>
         {/* Backdrop */}
         <Animated.View style={[styles.backdrop, animatedBackdropStyle]}>
-          <Pressable style={styles.backdropPressable} onPress={handleClose} />
+          <Pressable
+            style={styles.backdropPressable}
+            onPress={handleClose}
+            testID="backdrop-pressable"
+            accessible
+            accessibilityRole="button"
+          />
         </Animated.View>
 
         {/* Modal content */}
-        <Animated.View style={[styles.modalContainer, animatedModalStyle]}>
+        <Animated.View
+          style={[styles.modalContainer, animatedModalStyle]}
+          testID="modal-container"
+          accessible
+          accessibilityRole="dialog"
+        >
           {/* Background gradient */}
           <LinearGradient
             colors={['#2D2636', '#1A1520']}
@@ -133,32 +144,43 @@ export function Modal({
             <View style={[styles.cornerLine, styles.cornerLineVertical]} />
           </View>
 
-          {/* Header */}
-          {(title || showCloseButton) && (
-            <View style={styles.header}>
-              {title && (
-                <Text style={styles.title}>{title}</Text>
-              )}
-              {showCloseButton && (
-                <Pressable
-                  onPress={handleClose}
-                  style={styles.closeButton}
-                  hitSlop={8}
-                >
-                  <Text style={styles.closeButtonText}>✕</Text>
-                </Pressable>
-              )}
-            </View>
-          )}
+           {/* Header */}
+           {(title || showCloseButton) && (
+             <View style={styles.header}>
+               {title && (
+                 <Text
+                   style={styles.title}
+                   testID="modal-title"
+                   accessible
+                   accessibilityRole="header"
+                 >
+                   {title}
+                 </Text>
+               )}
+               {showCloseButton && (
+                 <Pressable
+                   onPress={handleClose}
+                   style={styles.closeButton}
+                   hitSlop={8}
+                   testID="close-button"
+                   accessible
+                   accessibilityRole="button"
+                   accessibilityLabel="Close modal"
+                 >
+                   <Text style={styles.closeButtonText}>✕</Text>
+                 </Pressable>
+               )}
+             </View>
+           )}
 
-          {/* Divider */}
-          {title && (
-            <View style={styles.dividerContainer}>
-              <View style={styles.dividerLine} />
-              <View style={styles.dividerGem} />
-              <View style={styles.dividerLine} />
-            </View>
-          )}
+           {/* Divider */}
+           {title && (
+             <View style={styles.dividerContainer}>
+               <View style={styles.dividerLine} />
+               <View style={styles.dividerGem} testID="divider-gem" />
+               <View style={styles.dividerLine} />
+             </View>
+           )}
 
           {/* Content */}
           <View style={styles.content}>
