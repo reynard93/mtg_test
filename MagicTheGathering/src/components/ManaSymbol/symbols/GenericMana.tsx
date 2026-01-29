@@ -14,7 +14,7 @@ export const GenericMana: React.FC<GenericManaProps> = ({ amount, size = 24, sty
   const fontSize = isLargeNumber ? 32 : 42;
   
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" style={style}>
+    <Svg width={size} height={size} viewBox="0 0 100 100" style={style} testID="generic-mana">
       <Defs>
         <LinearGradient id="genericGradient" x1="0%" y1="0%" x2="0%" y2="100%">
           <Stop offset="0%" stopColor="#A8A8A8" />

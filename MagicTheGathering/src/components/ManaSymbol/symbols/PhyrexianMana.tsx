@@ -22,7 +22,7 @@ export const PhyrexianMana: React.FC<PhyrexianManaProps> = ({ color, size = 24, 
   const symbolColor = '#1A1A1A';
   
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" style={style}>
+    <Svg width={size} height={size} viewBox="0 0 100 100" style={style} testID="phyrexian-mana">
       <Defs>
         <LinearGradient id="phyrexianGradient" x1="0%" y1="0%" x2="0%" y2="100%">
           <Stop offset="0%" stopColor="rgba(255,255,255,0.1)" />

@@ -1,5 +1,15 @@
 import React, { ReactNode, useMemo } from 'react';
 import { View, StyleSheet, ViewStyle } from 'react-native';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  interpolate,
+} from 'react-native-reanimated';
+import {
+  Gesture,
+  GestureDetector,
+} from 'react-native-gesture-handler';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, LinearGradient as SvgGradient, Stop, Rect } from 'react-native-svg';
 import { ManaColor } from '../../types/mana';
@@ -31,6 +41,8 @@ interface CardFrameProps {
   borderStyle?: BorderStyle;
   /** Additional styles */
   style?: ViewStyle;
+  /** Enable 3D tilt interaction on touch */
+  interactive?: boolean;
 }
 
 interface FrameSlotProps {
@@ -162,7 +174,7 @@ const FrameBackground: React.FC<{
  * Handles single color, two-color (split), and multicolor (gold) frames.
  * Includes areas for name, mana cost, art, type line, text box, and P/T.
  * 
- * MEMOIZED: Prevents re-render unless colors, width, borderStyle, or isLegendary change
+ * MEMOIZED: Prevents re-render unless colors, width, borderStyle, isLegendary, or interactive change
  */
 export const CardFrame: React.FC<CardFrameProps> = React.memo(({
   cardType: _cardType, // Reserved for future card-type-specific styling
@@ -172,6 +184,7 @@ export const CardFrame: React.FC<CardFrameProps> = React.memo(({
   width = 252,
   borderStyle = 'black',
   style,
+  interactive = false,
 }) => {
   // MEMOIZED: Color palette calculation (expensive)
   const palette = useMemo(() => getFrameColors(colors), [colors]);
@@ -195,8 +208,71 @@ export const CardFrame: React.FC<CardFrameProps> = React.memo(({
       frameRadius: width * 0.024,
     };
   }, [width]);
+
+  // 3D tilt state (only used when interactive)
+  const rotateX = useSharedValue(0);
+  const rotateY = useSharedValue(0);
+  const tiltScale = useSharedValue(1);
+  const shinePosition = useSharedValue(0.5);
   
   const isTwoColor = colors.length === 2;
+
+  // 3D Tilt gesture (only active when interactive)
+  const panGesture = useMemo(() => {
+    if (!interactive) return Gesture.Pan();
+    
+    const cardHeight = dimensions.height;
+    
+    return Gesture.Pan()
+      .onBegin(() => {
+        tiltScale.value = withSpring(1.02, { damping: 15, stiffness: 300 });
+      })
+      .onUpdate((event) => {
+        // Map touch position to rotation (-10 to 10 degrees)
+        const normalizedX = (event.x / width - 0.5) * 2; // -1 to 1
+        const normalizedY = (event.y / cardHeight - 0.5) * 2; // -1 to 1
+        
+        rotateY.value = normalizedX * 10; // Tilt left/right
+        rotateX.value = -normalizedY * 10; // Tilt up/down (inverted for natural feel)
+        shinePosition.value = (normalizedX + 1) / 2; // 0 to 1 for shine effect
+      })
+      .onEnd(() => {
+        rotateX.value = withSpring(0, { damping: 15, stiffness: 200 });
+        rotateY.value = withSpring(0, { damping: 15, stiffness: 200 });
+        tiltScale.value = withSpring(1, { damping: 15, stiffness: 200 });
+        shinePosition.value = withSpring(0.5, { damping: 15, stiffness: 200 });
+      });
+  }, [interactive, width, dimensions.height, rotateX, rotateY, tiltScale, shinePosition]);
+
+  // 3D transform style
+  const animatedTiltStyle = useAnimatedStyle(() => {
+    if (!interactive) return {};
+    
+    return {
+      transform: [
+        { perspective: 1000 },
+        { rotateX: `${rotateX.value}deg` },
+        { rotateY: `${rotateY.value}deg` },
+        { scale: tiltScale.value },
+      ],
+    };
+  });
+
+  // Shine overlay style (moves with tilt)
+  const animatedShineStyle = useAnimatedStyle(() => {
+    if (!interactive) return { opacity: 0 };
+    
+    return {
+      opacity: interpolate(
+        Math.abs(rotateX.value) + Math.abs(rotateY.value),
+        [0, 10],
+        [0, 0.15]
+      ),
+      transform: [
+        { translateX: interpolate(shinePosition.value, [0, 1], [-width * 0.5, width * 0.5]) },
+      ],
+    };
+  });
 
   // MEMOIZED: Style objects to prevent recreation on every render
   const frameContainerStyle = useMemo(() => 
@@ -251,42 +327,72 @@ export const CardFrame: React.FC<CardFrameProps> = React.memo(({
     },
   ], [dimensions, palette.textBoxBg, palette.textBoxBorder]);
 
-  return (
-    <CardBorder borderStyle={borderStyle} width={width} style={style}>
-      <View style={frameContainerStyle}>
-        {/* Frame background */}
-        <FrameBackground colors={colors} palette={palette} isTwoColor={isTwoColor} />
-        
-        {/* Legendary crown */}
-        {isLegendary && <LegendaryCrown palette={palette} width={dimensions.innerWidth} />}
-        
-        {/* Title bar area (name + mana cost) */}
-        <View style={titleBarStyle}>
-          <View style={styles.titleBarInner}>
-            <View style={styles.nameArea} />
-            <View style={styles.manaCostArea} />
-          </View>
-        </View>
-        
-        {/* Art frame */}
-        <View style={artFrameStyle}>
-          <View style={styles.artInner} />
-        </View>
-        
-        {/* Type line */}
-        <View style={typeLineStyle} />
-        
-        {/* Text box */}
-        <View style={textBoxStyle}>
-          {/* Inner texture/pattern overlay */}
-          <View style={styles.textBoxTexture} />
-        </View>
-        
-        {/* Children for custom content */}
-        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
-          {children}
+  // Non-interactive version
+  const cardContent = (
+    <View style={frameContainerStyle}>
+      {/* Frame background */}
+      <FrameBackground colors={colors} palette={palette} isTwoColor={isTwoColor} />
+      
+      {/* Legendary crown */}
+      {isLegendary && <LegendaryCrown palette={palette} width={dimensions.innerWidth} />}
+      
+      {/* Title bar area (name + mana cost) */}
+      <View style={titleBarStyle}>
+        <View style={styles.titleBarInner}>
+          <View style={styles.nameArea} />
+          <View style={styles.manaCostArea} />
         </View>
       </View>
+      
+      {/* Art frame */}
+      <View style={artFrameStyle}>
+        <View style={styles.artInner} />
+      </View>
+      
+      {/* Type line */}
+      <View style={typeLineStyle} />
+      
+      {/* Text box */}
+      <View style={textBoxStyle}>
+        {/* Inner texture/pattern overlay */}
+        <View style={styles.textBoxTexture} />
+      </View>
+      
+      {/* Shine overlay for 3D effect */}
+      {interactive && (
+        <Animated.View style={[styles.shineOverlay, animatedShineStyle]}>
+          <LinearGradient
+            colors={['transparent', 'rgba(255,255,255,0.3)', 'transparent']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
+      )}
+      
+      {/* Children for custom content */}
+      <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+        {children}
+      </View>
+    </View>
+  );
+
+  // Wrap with gesture detector and animated view when interactive
+  if (interactive) {
+    return (
+      <GestureDetector gesture={panGesture}>
+        <Animated.View style={animatedTiltStyle}>
+          <CardBorder borderStyle={borderStyle} width={width} style={style}>
+            {cardContent}
+          </CardBorder>
+        </Animated.View>
+      </GestureDetector>
+    );
+  }
+
+  return (
+    <CardBorder borderStyle={borderStyle} width={width} style={style}>
+      {cardContent}
     </CardBorder>
   );
 }, (prevProps, nextProps) => {
@@ -296,6 +402,7 @@ export const CardFrame: React.FC<CardFrameProps> = React.memo(({
     prevProps.borderStyle === nextProps.borderStyle &&
     prevProps.isLegendary === nextProps.isLegendary &&
     prevProps.cardType === nextProps.cardType &&
+    prevProps.interactive === nextProps.interactive &&
     prevProps.colors.length === nextProps.colors.length &&
     prevProps.colors.every((color, i) => color === nextProps.colors[i])
   );
@@ -364,6 +471,11 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     opacity: 0.03,
     // Would add noise texture pattern here
+  },
+  shineOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    overflow: 'hidden',
+    borderRadius: 8,
   },
   // Slot styles
   nameSlot: {

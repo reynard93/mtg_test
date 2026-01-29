@@ -44,7 +44,7 @@ export const ManaCostDisplay: React.FC<ManaCostDisplayProps> = ({
   }
   
   return (
-    <View style={[styles.container, { gap }, style]}>
+    <View style={[styles.container, { gap }, style]} testID="mana-cost-container">
       {symbols.map((symbol, index) => (
         <ManaSymbol 
           key={`${symbol}-${index}`} 

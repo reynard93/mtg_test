@@ -110,7 +110,6 @@ export function Modal({
           style={[styles.modalContainer, animatedModalStyle]}
           testID="modal-container"
           accessible
-          accessibilityRole="dialog"
         >
           {/* Background gradient */}
           <LinearGradient

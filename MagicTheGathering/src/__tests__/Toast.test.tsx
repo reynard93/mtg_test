@@ -53,10 +53,10 @@ describe('Toast Component', () => {
 
   describe('Rendering', () => {
     it('should render nothing when not visible', () => {
-      const { container } = render(
+      const { toJSON } = render(
         <Toast message="Test message" visible={false} />
       );
-      expect(container.firstChild).toBeNull();
+      expect(toJSON()).toBeNull();
     });
 
     it('should render message when visible', () => {

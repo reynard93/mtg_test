@@ -14,7 +14,13 @@ import Animated, {
   withSpring,
   withDelay,
   runOnJS,
+  interpolate,
+  Extrapolation,
 } from 'react-native-reanimated';
+import {
+  Gesture,
+  GestureDetector,
+} from 'react-native-gesture-handler';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { theme } from './theme';
@@ -32,6 +38,8 @@ interface ToastProps {
   onDismiss?: () => void;
   duration?: number;
   position?: 'top' | 'bottom';
+  /** Test ID for testing-library queries */
+  testID?: string;
 }
 
 // =============================================================================
@@ -78,6 +86,8 @@ const TYPE_CONFIGS: Record<ToastType, ToastTypeConfig> = {
 // COMPONENT
 // =============================================================================
 
+const SWIPE_THRESHOLD = 80;
+
 export function Toast({
   message,
   type = 'info',
@@ -85,10 +95,13 @@ export function Toast({
   onDismiss,
   duration = DEFAULT_DURATION,
   position = 'top',
+  testID,
 }: ToastProps): React.ReactElement | null {
   const translateY = useSharedValue(position === 'top' ? -100 : 100);
+  const translateX = useSharedValue(0);
   const opacity = useSharedValue(0);
   const scale = useSharedValue(0.9);
+  const isGestureActive = useSharedValue(false);
 
   const config = TYPE_CONFIGS[type];
 
@@ -96,8 +109,36 @@ export function Toast({
     onDismiss?.();
   }, [onDismiss]);
 
+  // Pan gesture for swipe to dismiss
+  const panGesture = Gesture.Pan()
+    .onStart(() => {
+      isGestureActive.value = true;
+    })
+    .onUpdate((event) => {
+      translateX.value = event.translationX;
+    })
+    .onEnd((event) => {
+      isGestureActive.value = false;
+      
+      // Check if swipe exceeds threshold
+      if (Math.abs(event.translationX) > SWIPE_THRESHOLD) {
+        // Swipe to dismiss
+        const direction = event.translationX > 0 ? 1 : -1;
+        translateX.value = withTiming(direction * TOAST_WIDTH * 1.5, { duration: 200 });
+        opacity.value = withTiming(0, { duration: 200 }, () => {
+          runOnJS(handleDismiss)();
+        });
+      } else {
+        // Snap back to center
+        translateX.value = withSpring(0, { damping: 15, stiffness: 300 });
+      }
+    });
+
   useEffect(() => {
     if (visible) {
+      // Reset horizontal position
+      translateX.value = 0;
+      
       // Haptic feedback on show
       if (type === 'error') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -112,12 +153,14 @@ export function Toast({
       opacity.value = withTiming(1, { duration: 200 });
       scale.value = withSpring(1, { damping: 15, stiffness: 300 });
 
-      // Auto dismiss
+      // Auto dismiss (only if not being dragged)
       if (duration > 0 && onDismiss) {
         translateY.value = withDelay(
           duration,
-          withTiming(position === 'top' ? -100 : 100, { duration: 200 }, () => {
-            runOnJS(handleDismiss)();
+          withTiming(position === 'top' ? -100 : 100, { duration: 200 }, (finished) => {
+            if (finished && !isGestureActive.value) {
+              runOnJS(handleDismiss)();
+            }
           })
         );
         opacity.value = withDelay(
@@ -135,18 +178,30 @@ export function Toast({
       opacity.value = withTiming(0, { duration: 200 });
       scale.value = withTiming(0.9, { duration: 200 });
     }
-  }, [visible, duration, position, type, translateY, opacity, scale, onDismiss, handleDismiss]);
+  }, [visible, duration, position, type, translateY, translateX, opacity, scale, onDismiss, handleDismiss, isGestureActive]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: translateY.value },
-      { scale: scale.value },
-    ],
-    opacity: opacity.value,
-  }));
+  const animatedStyle = useAnimatedStyle(() => {
+    // Reduce opacity as user swipes further
+    const swipeOpacity = interpolate(
+      Math.abs(translateX.value),
+      [0, SWIPE_THRESHOLD, TOAST_WIDTH],
+      [1, 0.8, 0.3],
+      Extrapolation.CLAMP
+    );
+    
+    return {
+      transform: [
+        { translateY: translateY.value },
+        { translateX: translateX.value },
+        { scale: scale.value },
+      ],
+      opacity: opacity.value * swipeOpacity,
+    };
+  });
 
   return (
     <Animated.View
+      testID={testID}
       style={[
         styles.container,
         position === 'top' ? styles.positionTop : styles.positionBottom,
@@ -154,54 +209,61 @@ export function Toast({
       ]}
       pointerEvents="box-none"
     >
-      <View style={styles.toast}>
-        {/* Background gradient */}
-        <LinearGradient
-          colors={config.gradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.background}
-        />
+      <GestureDetector gesture={panGesture}>
+        <Animated.View style={styles.toast}>
+          {/* Background gradient */}
+          <LinearGradient
+            colors={config.gradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.background}
+          />
 
-        {/* Border */}
-        <View
-          style={[
-            styles.border,
-            { borderColor: config.borderColor },
-          ]}
-        />
-
-        {/* Left accent line */}
-        <View
-          style={[
-            styles.accentLine,
-            { backgroundColor: config.borderColor },
-          ]}
-        />
-
-        {/* Content */}
-        <View style={styles.content}>
-          {/* Icon */}
+          {/* Border */}
           <View
             style={[
-              styles.iconContainer,
-              { backgroundColor: `${config.borderColor}20` },
+              styles.border,
+              { borderColor: config.borderColor },
             ]}
-          >
-            <Text style={[styles.icon, { color: config.iconColor }]}>
-              {config.icon}
+          />
+
+          {/* Left accent line */}
+          <View
+            style={[
+              styles.accentLine,
+              { backgroundColor: config.borderColor },
+            ]}
+          />
+
+          {/* Content */}
+          <View style={styles.content}>
+            {/* Icon */}
+            <View
+              style={[
+                styles.iconContainer,
+                { backgroundColor: `${config.borderColor}20` },
+              ]}
+            >
+              <Text style={[styles.icon, { color: config.iconColor }]}>
+                {config.icon}
+              </Text>
+            </View>
+
+            {/* Message */}
+            <Text style={styles.message} numberOfLines={2}>
+              {message}
             </Text>
           </View>
 
-          {/* Message */}
-          <Text style={styles.message} numberOfLines={2}>
-            {message}
-          </Text>
-        </View>
+          {/* Swipe hint indicator */}
+          <View style={styles.swipeHint}>
+            <View style={styles.swipeHintBar} />
+          </View>
 
-        {/* Shimmer effect */}
-        <View style={styles.shimmer} />
-      </View>
+          {/* Shimmer effect */}
+          <View style={styles.shimmer} />
+        </Animated.View>
+      </GestureDetector>
     </Animated.View>
   );
 }
@@ -279,6 +341,19 @@ const styles = StyleSheet.create({
     right: 0,
     height: '50%',
     backgroundColor: 'rgba(255, 255, 255, 0.03)',
+  } as ViewStyle,
+  swipeHint: {
+    position: 'absolute',
+    bottom: 4,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  } as ViewStyle,
+  swipeHintBar: {
+    width: 32,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
   } as ViewStyle,
 });
 

@@ -64,7 +64,7 @@ export const HybridMana: React.FC<HybridManaProps> = ({ color1, color2, size = 2
   const bgColor2 = MANA_COLORS[color2] || '#9E9E9E';
   
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" style={style}>
+    <Svg width={size} height={size} viewBox="0 0 100 100" style={style} testID="hybrid-mana">
       <Defs>
         <ClipPath id="leftHalf">
           <Rect x="0" y="0" width="50" height="100" />

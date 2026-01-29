@@ -9,7 +9,7 @@ interface WhiteManaProps {
 
 export const WhiteMana: React.FC<WhiteManaProps> = ({ size = 24, style }) => {
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" style={style}>
+    <Svg width={size} height={size} viewBox="0 0 100 100" style={style} testID="white-mana">
       {/* Outer shadow for depth */}
       <Circle cx="50" cy="52" r="46" fill="rgba(0,0,0,0.3)" />
       

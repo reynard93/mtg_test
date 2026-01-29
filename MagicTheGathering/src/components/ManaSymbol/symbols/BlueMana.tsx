@@ -9,7 +9,7 @@ interface BlueManaProps {
 
 export const BlueMana: React.FC<BlueManaProps> = ({ size = 24, style }) => {
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" style={style}>
+    <Svg width={size} height={size} viewBox="0 0 100 100" style={style} testID="blue-mana">
       <Defs>
         <LinearGradient id="blueGradient" x1="0%" y1="0%" x2="0%" y2="100%">
           <Stop offset="0%" stopColor="#1E90D0" />

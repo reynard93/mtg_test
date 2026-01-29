@@ -9,7 +9,7 @@ interface RedManaProps {
 
 export const RedMana: React.FC<RedManaProps> = ({ size = 24, style }) => {
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" style={style}>
+    <Svg width={size} height={size} viewBox="0 0 100 100" style={style} testID="red-mana">
       <Defs>
         <LinearGradient id="redGradient" x1="0%" y1="100%" x2="0%" y2="0%">
           <Stop offset="0%" stopColor="#8B1A1A" />

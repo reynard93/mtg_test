@@ -9,7 +9,7 @@ interface GreenManaProps {
 
 export const GreenMana: React.FC<GreenManaProps> = ({ size = 24, style }) => {
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" style={style}>
+    <Svg width={size} height={size} viewBox="0 0 100 100" style={style} testID="green-mana">
       <Defs>
         <LinearGradient id="greenGradient" x1="0%" y1="0%" x2="0%" y2="100%">
           <Stop offset="0%" stopColor="#1A9050" />

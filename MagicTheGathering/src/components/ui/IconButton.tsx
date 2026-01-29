@@ -4,6 +4,7 @@ import {
   StyleSheet,
   ViewStyle,
   StyleProp,
+  ActivityIndicator,
 } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -26,9 +27,15 @@ interface IconButtonProps {
   icon: React.ReactNode;
   size?: IconButtonSize;
   onPress?: () => void;
+  onLongPress?: () => void;
   disabled?: boolean;
+  loading?: boolean;
   style?: StyleProp<ViewStyle>;
-  variant?: 'default' | 'ghost';
+  variant?: 'default' | 'ghost' | 'primary' | 'danger';
+  /** Required for accessibility */
+  accessibilityLabel: string;
+  accessibilityHint?: string;
+  testID?: string;
 }
 
 // =============================================================================
@@ -45,9 +52,14 @@ export function IconButton({
   icon,
   size = 'md',
   onPress,
+  onLongPress,
   disabled = false,
+  loading = false,
   style,
   variant = 'default',
+  accessibilityLabel,
+  accessibilityHint,
+  testID,
 }: IconButtonProps): React.ReactElement {
   const pressed = useSharedValue(0);
   const rippleScale = useSharedValue(0);
@@ -69,17 +81,23 @@ export function IconButton({
   }, [pressed]);
 
   const handlePress = useCallback(() => {
-    if (disabled) return;
+    if (disabled || loading) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onPress?.();
-  }, [disabled, onPress]);
+  }, [disabled, loading, onPress]);
+
+  const handleLongPress = useCallback(() => {
+    if (disabled || loading) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    onLongPress?.();
+  }, [disabled, loading, onLongPress]);
 
   const animatedContainerStyle = useAnimatedStyle(() => {
     const scale = interpolate(pressed.value, [0, 1], [1, 0.9]);
 
     return {
       transform: [{ scale }],
-      opacity: withTiming(disabled ? 0.4 : 1, { duration: 150 }),
+      opacity: withTiming(disabled || loading ? 0.4 : 1, { duration: 150 }),
     };
   });
 
@@ -97,13 +115,21 @@ export function IconButton({
   });
 
   const isGhost = variant === 'ghost';
+  const isPrimary = variant === 'primary';
+  const isDanger = variant === 'danger';
 
   return (
     <AnimatedPressable
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       onPress={handlePress}
-      disabled={disabled}
+      onLongPress={onLongPress ? handleLongPress : undefined}
+      disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: disabled || loading }}
+      testID={testID}
       style={[
         styles.container,
         {
@@ -165,9 +191,16 @@ export function IconButton({
         />
       )}
 
-      {/* Icon */}
+      {/* Icon or Loading */}
       <Animated.View style={styles.iconContainer}>
-        {icon}
+        {loading ? (
+          <ActivityIndicator 
+            size="small" 
+            color={theme.colors.text.primary} 
+          />
+        ) : (
+          icon
+        )}
       </Animated.View>
     </AnimatedPressable>
   );

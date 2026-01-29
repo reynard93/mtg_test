@@ -313,6 +313,7 @@ export function DeckBuilder({ onBack }: DeckBuilderProps) {
             onPress={onBack}
             variant="ghost"
             size="sm"
+            accessibilityLabel="Go back"
           />
           <Text style={styles.headerTitle}>Deck Builder</Text>
           <View style={styles.headerSpacer} />

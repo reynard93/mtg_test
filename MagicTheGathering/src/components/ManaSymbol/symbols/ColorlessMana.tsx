@@ -9,7 +9,7 @@ interface ColorlessManaProps {
 
 export const ColorlessMana: React.FC<ColorlessManaProps> = ({ size = 24, style }) => {
   return (
-    <Svg width={size} height={size} viewBox="0 0 100 100" style={style}>
+    <Svg width={size} height={size} viewBox="0 0 100 100" style={style} testID="colorless-mana">
       <Defs>
         <LinearGradient id="colorlessGradient" x1="0%" y1="0%" x2="100%" y2="100%">
           <Stop offset="0%" stopColor="#D8D0CC" />
