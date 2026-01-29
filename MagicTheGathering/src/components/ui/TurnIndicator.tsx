@@ -43,7 +43,7 @@ interface TurnIndicatorProps {
 // =============================================================================
 
 // Particle component for celebration effect
-function CelebrationParticle({ angle, trigger }: { angle: number; trigger: { value: number } }) {
+const CelebrationParticle = React.memo(function CelebrationParticleComponent({ angle, trigger }: { angle: number; trigger: { value: number } }) {
   const animatedStyle = useAnimatedStyle(() => {
     const progress = trigger.value;
     const distance = interpolate(progress, [0, 1], [0, 60]);
@@ -67,10 +67,10 @@ function CelebrationParticle({ angle, trigger }: { angle: number; trigger: { val
   return (
     <Animated.View style={[styles.particle, animatedStyle]} />
   );
-}
+});
 
 // Burst ring effect
-function BurstRing({ trigger }: { trigger: { value: number } }) {
+const BurstRing = React.memo(function BurstRingComponent({ trigger }: { trigger: { value: number } }) {
   const animatedStyle = useAnimatedStyle(() => {
     const progress = trigger.value;
     const scale = interpolate(progress, [0, 1], [0.5, 2]);
@@ -85,9 +85,9 @@ function BurstRing({ trigger }: { trigger: { value: number } }) {
   return (
     <Animated.View style={[styles.burstRing, animatedStyle]} />
   );
-}
+});
 
-export function TurnIndicator({
+function TurnIndicatorComponent({
   turn,
   activePlayer,
   isYourTurn = false,
@@ -174,8 +174,12 @@ export function TurnIndicator({
     opacity: interpolate(shimmerPosition.value, [0, 0.5, 1], [0, 0.4, 0]),
   }));
 
-  return (
-    <View style={styles.container}>
+    return (
+      <View 
+        style={styles.container}
+        accessible
+        accessibilityLabel={`Turn ${turn}, ${activePlayer}'s turn${isYourTurn ? ' - Your turn' : ''}`}
+      >
       {/* Background */}
       <LinearGradient
         colors={['#241E2B', '#1A1520']}
@@ -202,8 +206,12 @@ export function TurnIndicator({
 
       {/* Content */}
       <View style={styles.content}>
-        {/* Turn number section */}
-        <View style={styles.turnSection}>
+         {/* Turn number section */}
+         <View 
+           style={styles.turnSection}
+           accessible
+           accessibilityLabel={`Turn number: ${turn}`}
+         >
           <Text style={styles.turnLabel}>TURN</Text>
           <Animated.Text style={[styles.turnNumber, animatedTurnStyle]}>
             {turn}
@@ -225,8 +233,12 @@ export function TurnIndicator({
         {/* Divider */}
         <View style={styles.divider} />
 
-        {/* Active player section */}
-        <View style={styles.playerSection}>
+         {/* Active player section */}
+         <View 
+           style={styles.playerSection}
+           accessible
+           accessibilityLabel={`Active player: ${activePlayer}${isYourTurn ? ' - Your turn' : ''}`}
+         >
           <Text style={styles.playerLabel}>
             {isYourTurn ? 'YOUR TURN' : 'ACTIVE'}
           </Text>
@@ -391,5 +403,7 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
   } as ViewStyle,
 });
+
+export const TurnIndicator = React.memo(TurnIndicatorComponent);
 
 export default TurnIndicator;

@@ -87,7 +87,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 // COMPONENT
 // =============================================================================
 
-export function ZoneCounter({
+function ZoneCounterComponent({
   zone,
   count,
   onPress,
@@ -177,14 +177,19 @@ export function ZoneCounter({
     transform: [{ scaleX: indicatorPulse.value }],
   }));
 
-  return (
-    <AnimatedPressable
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      onPress={onPress ? handlePress : undefined}
-      disabled={!onPress}
-      style={[styles.container, animatedContainerStyle, style]}
-    >
+   return (
+     <AnimatedPressable
+       onPressIn={handlePressIn}
+       onPressOut={handlePressOut}
+       onPress={onPress ? handlePress : undefined}
+       disabled={!onPress}
+       accessibilityRole="adjustable"
+       accessibilityLabel={`${config.label} zone counter`}
+       accessibilityHint={`Contains ${count} cards. ${onPress ? 'Double tap to view zone details.' : ''}`}
+       accessibilityValue={{ min: 0, max: 99, now: count }}
+       accessibilityLiveRegion="polite"
+       style={[styles.container, animatedContainerStyle, style]}
+     >
       {/* Background */}
       <LinearGradient
         colors={['#2D2636', '#1A1520']}
@@ -303,5 +308,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border.subtle,
   } as ViewStyle,
 });
+
+export const ZoneCounter = React.memo(ZoneCounterComponent);
 
 export default ZoneCounter;

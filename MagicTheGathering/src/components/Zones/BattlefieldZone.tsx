@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { View, StyleSheet, Pressable, ScrollView } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -10,6 +10,9 @@ import Animated, {
 import { CardInstance, CardType } from '../../types';
 import { useBattlefieldStore } from '../../store/battlefieldStore';
 import { theme, colors, spacing, borderRadius, shadows } from '../ui/theme';
+
+// Stable empty array reference to prevent infinite re-renders
+const EMPTY_ARRAY: CardInstance[] = [];
 
 interface BattlefieldZoneProps {
   playerId: string;
@@ -141,23 +144,23 @@ export const BattlefieldZone: React.FC<BattlefieldZoneProps> = ({
   attackingCreatureIds = [],
   blockingCreatureIds = [],
 }) => {
-  const permanents = useBattlefieldStore((state) => state.getPlayerPermanents(playerId));
+  const permanents = useBattlefieldStore((state) => state.permanents[playerId] ?? EMPTY_ARRAY);
 
-  // Separate permanents by type for organized display
-  const creatures = permanents.filter((p) => p.card.types.includes(CardType.Creature));
-  const lands = permanents.filter((p) => p.card.types.includes(CardType.Land));
-  const artifacts = permanents.filter((p) => 
+  // Separate permanents by type for organized display - memoized to prevent re-renders
+  const creatures = useMemo(() => permanents.filter((p) => p.card.types.includes(CardType.Creature)), [permanents]);
+  const lands = useMemo(() => permanents.filter((p) => p.card.types.includes(CardType.Land)), [permanents]);
+  const artifacts = useMemo(() => permanents.filter((p) => 
     p.card.types.includes(CardType.Artifact) && !p.card.types.includes(CardType.Creature)
-  );
-  const enchantments = permanents.filter((p) => 
+  ), [permanents]);
+  const enchantments = useMemo(() => permanents.filter((p) => 
     p.card.types.includes(CardType.Enchantment) && !p.card.types.includes(CardType.Creature)
-  );
-  const other = permanents.filter((p) => 
+  ), [permanents]);
+  const other = useMemo(() => permanents.filter((p) => 
     !p.card.types.includes(CardType.Creature) &&
     !p.card.types.includes(CardType.Land) &&
     !p.card.types.includes(CardType.Artifact) &&
     !p.card.types.includes(CardType.Enchantment)
-  );
+  ), [permanents]);
 
   const handleCardPress = useCallback((card: CardInstance) => {
     onCardPress?.(card);

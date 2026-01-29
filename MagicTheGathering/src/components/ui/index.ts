@@ -19,3 +19,4 @@ export { ZoneCounter } from './ZoneCounter';
 export { TurnIndicator } from './TurnIndicator';
 export { Modal } from './Modal';
 export { Toast } from './Toast';
+export { AnimatedBackground, GRADIENT_PRESETS } from './AnimatedBackground';

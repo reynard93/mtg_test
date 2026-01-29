@@ -184,8 +184,15 @@ export function PlayerAvatar({
 
   const avatarSource = typeof avatar === 'string' ? { uri: avatar } : avatar;
 
-  return (
-    <Animated.View style={[styles.container, animatedShakeStyle]}>
+   return (
+     <Animated.View 
+       style={[styles.container, animatedShakeStyle]}
+       accessible
+       accessibilityRole="image"
+       accessibilityLabel={`${name}'s avatar`}
+       accessibilityHint={`Life total: ${life}${isActive ? ' - Active player' : ''}${life <= LOW_LIFE_THRESHOLD ? ' - Critical health' : ''}`}
+       accessibilityLiveRegion="polite"
+     >
       {/* Avatar container */}
       <View
         style={[
@@ -323,8 +330,12 @@ export function PlayerAvatar({
         </View>
       </View>
 
-      {/* Player info */}
-      <View style={styles.infoContainer}>
+       {/* Player info */}
+       <View 
+         style={styles.infoContainer}
+         accessible
+         accessibilityLabel={`${name}, ${life} life`}
+       >
         <Text
           style={[
             styles.nameText,

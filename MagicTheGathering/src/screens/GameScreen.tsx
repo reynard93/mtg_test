@@ -1,6 +1,5 @@
 import React, { useCallback } from 'react';
 import { View, Text, StyleSheet, SafeAreaView } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { theme } from '../components/ui/theme';
 import { useGameStore, usePlayerStore, useCombatStore } from '../store';
@@ -66,7 +65,7 @@ export function GameScreen({ onEndGame }: GameScreenProps) {
         style={styles.gradient}
       >
         {/* Opponent Area */}
-        <Animated.View entering={FadeIn.delay(100)} style={styles.opponentArea}>
+        <View style={styles.opponentArea}>
           {/* Opponent Info Bar */}
           <View style={styles.playerInfoBar}>
             <View style={styles.playerIdentity}>
@@ -106,10 +105,10 @@ export function GameScreen({ onEndGame }: GameScreenProps) {
               blockingCreatureIds={blockingIds}
             />
           </View>
-        </Animated.View>
+        </View>
         
         {/* Center - Phase & Stack */}
-        <Animated.View entering={FadeIn.delay(200)} style={styles.centerArea}>
+        <View style={styles.centerArea}>
           <PhaseIndicator
             phase={phase}
             step={step}
@@ -124,10 +123,10 @@ export function GameScreen({ onEndGame }: GameScreenProps) {
               </View>
             )}
           </View>
-        </Animated.View>
+        </View>
         
         {/* Player Area */}
-        <Animated.View entering={FadeIn.delay(300)} style={styles.playerArea}>
+        <View style={styles.playerArea}>
           {/* Player Battlefield */}
           <View style={styles.battlefield}>
             <BattlefieldZone 
@@ -169,10 +168,10 @@ export function GameScreen({ onEndGame }: GameScreenProps) {
               playerId={player?.id || ''}
             />
           </View>
-        </Animated.View>
+        </View>
         
         {/* Controls */}
-        <Animated.View entering={FadeIn.delay(400)} style={styles.controls}>
+        <View style={styles.controls}>
           <Button
             variant="secondary"
             size="sm"
@@ -194,7 +193,7 @@ export function GameScreen({ onEndGame }: GameScreenProps) {
           >
             Concede
           </Button>
-        </Animated.View>
+        </View>
       </LinearGradient>
     </SafeAreaView>
   );

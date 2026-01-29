@@ -88,7 +88,7 @@ const TYPE_CONFIGS: Record<ToastType, ToastTypeConfig> = {
 
 const SWIPE_THRESHOLD = 80;
 
-export function Toast({
+function ToastComponent({
   message,
   type = 'info',
   visible,
@@ -199,18 +199,26 @@ export function Toast({
     };
   });
 
-  return (
-    <Animated.View
-      testID={testID}
-      style={[
-        styles.container,
-        position === 'top' ? styles.positionTop : styles.positionBottom,
-        animatedStyle,
-      ]}
-      pointerEvents="box-none"
-    >
-      <GestureDetector gesture={panGesture}>
-        <Animated.View style={styles.toast}>
+   return (
+     <Animated.View
+       testID={testID}
+       style={[
+         styles.container,
+         position === 'top' ? styles.positionTop : styles.positionBottom,
+         animatedStyle,
+       ]}
+       pointerEvents="box-none"
+       accessible
+       accessibilityRole="alert"
+       accessibilityLabel={`${type.charAt(0).toUpperCase() + type.slice(1)} notification`}
+       accessibilityLiveRegion="assertive"
+     >
+       <GestureDetector gesture={panGesture}>
+         <Animated.View 
+           style={styles.toast}
+           accessible
+           accessibilityHint="Swipe left or right to dismiss this notification"
+         >
           {/* Background gradient */}
           <LinearGradient
             colors={config.gradient}
@@ -356,5 +364,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.15)',
   } as ViewStyle,
 });
+
+export const Toast = React.memo(ToastComponent);
 
 export default Toast;

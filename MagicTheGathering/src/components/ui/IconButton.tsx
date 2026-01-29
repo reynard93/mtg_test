@@ -48,7 +48,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 // COMPONENT
 // =============================================================================
 
-export function IconButton({
+function IconButtonComponent({
   icon,
   size = 'md',
   onPress,
@@ -119,17 +119,17 @@ export function IconButton({
   const isDanger = variant === 'danger';
 
   return (
-    <AnimatedPressable
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      onPress={handlePress}
-      onLongPress={onLongPress ? handleLongPress : undefined}
-      disabled={disabled || loading}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: disabled || loading }}
-      testID={testID}
+     <AnimatedPressable
+       onPressIn={handlePressIn}
+       onPressOut={handlePressOut}
+       onPress={handlePress}
+       onLongPress={onLongPress ? handleLongPress : undefined}
+       disabled={disabled || loading}
+       accessibilityRole="button"
+       accessibilityLabel={accessibilityLabel}
+       accessibilityHint={accessibilityHint || (onLongPress ? 'Double tap and hold for more options' : undefined)}
+       accessibilityState={{ disabled: disabled || loading, busy: loading }}
+       testID={testID}
       style={[
         styles.container,
         {
@@ -250,5 +250,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   } as ViewStyle,
 });
+
+export const IconButton = React.memo(IconButtonComponent);
 
 export default IconButton;

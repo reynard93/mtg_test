@@ -42,7 +42,7 @@ const MODAL_WIDTH = Math.min(SCREEN_WIDTH - 48, 400);
 // COMPONENT
 // =============================================================================
 
-export function Modal({
+function ModalComponent({
   visible,
   onClose,
   title,
@@ -96,21 +96,25 @@ export function Modal({
       <View style={styles.container}>
         {/* Backdrop */}
         <Animated.View style={[styles.backdrop, animatedBackdropStyle]}>
-          <Pressable
-            style={styles.backdropPressable}
-            onPress={handleClose}
-            testID="backdrop-pressable"
-            accessible
-            accessibilityRole="button"
-          />
+           <Pressable
+             style={styles.backdropPressable}
+             onPress={handleClose}
+             testID="backdrop-pressable"
+             accessible
+             accessibilityRole="button"
+             accessibilityLabel="Close modal"
+             accessibilityHint="Double tap to close this dialog"
+           />
         </Animated.View>
 
-        {/* Modal content */}
-        <Animated.View
-          style={[styles.modalContainer, animatedModalStyle]}
-          testID="modal-container"
-          accessible
-        >
+          {/* Modal content */}
+          <Animated.View
+            style={[styles.modalContainer, animatedModalStyle]}
+            testID="modal-container"
+            accessible
+            accessibilityLabel={title || 'Modal dialog'}
+            accessibilityLiveRegion="assertive"
+          >
           {/* Background gradient */}
           <LinearGradient
             colors={['#2D2636', '#1A1520']}
@@ -324,5 +328,7 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing[5],
   } as ViewStyle,
 });
+
+export const Modal = React.memo(ModalComponent);
 
 export default Modal;
